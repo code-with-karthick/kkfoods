@@ -1,0 +1,6 @@
+{
+  "name": "KK Foods",
+  "description": "Madurai food delivery app with Customer, Hotel, and Admin portals, live order tracking, and voice/text AI ordering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

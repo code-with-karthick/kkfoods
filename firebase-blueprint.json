@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile storing delivery preferences and selected portal tab.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "phone": { "type": "string" },
+        "deliveryAddress": { "type": "string" },
+        "preferredPortal": { "type": "string", "enum": ["CUSTOMER", "HOTEL", "ADMIN"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Client writes FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "preferredPortal", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Food category displayed as filter chips in KK Foods.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "iconKey": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "iconKey", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "Hotel": {
+      "title": "Hotel",
+      "description": "Madurai & surrounding restaurant/hotel partner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "area": { "type": "string" },
+        "address": { "type": "string" },
+        "rating": { "type": "number" },
+        "active": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "acceptingOrders": { "type": "boolean" },
+        "deliveryTimeMins": { "type": "integer" },
+        "imageKey": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "area", "address", "rating", "active", "featured", "acceptingOrders", "deliveryTimeMins", "imageKey", "createdAt", "updatedAt"]
+    },
+    "FoodItem": {
+      "title": "FoodItem",
+      "description": "Menu dish belonging to a hotel and category with auto-computed final price.",
+      "type": "object",
+      "properties": {
+        "hotelId": { "type": "string" },
+        "hotelName": { "type": "string" },
+        "hotelArea": { "type": "string" },
+        "hotelOwnerId": { "type": "string" },
+        "categoryId": { "type": "string" },
+        "categoryName": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "price": { "type": "number" },
+        "rating": { "type": "number" },
+        "discountPercent": { "type": "integer" },
+        "finalPrice": { "type": "number" },
+        "veg": { "type": "boolean" },
+        "available": { "type": "boolean" },
+        "imageKey": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hotelId", "hotelName", "hotelArea", "hotelOwnerId", "categoryId", "categoryName", "name", "description", "price", "rating", "discountPercent", "finalPrice", "veg", "available", "imageKey", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer food order with real-time status tracking.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "hotelId": { "type": "string" },
+        "hotelName": { "type": "string" },
+        "hotelOwnerId": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discountTotal": { "type": "number" },
+        "total": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "CARD", "COD"] },
+        "paymentStatus": { "type": "string", "enum": ["PENDING", "PAID"] },
+        "deliveryAddress": { "type": "string" },
+        "status": { "type": "string", "enum": ["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"] },
+        "placedViaAi": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "customerName", "hotelId", "hotelName", "hotelOwnerId", "items", "subtotal", "discountTotal", "total", "paymentMethod", "paymentStatus", "deliveryAddress", "status", "placedViaAi", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Admin UID allowlist (read own only, no client writes)."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles scoped to authenticated UID."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Global food categories managed by admin."
+    },
+    "/hotels/{hotelId}": {
+      "schema": { "$ref": "#/entities/Hotel" },
+      "description": "Hotels across Madurai and surroundings."
+    },
+    "/foodItems/{foodItemId}": {
+      "schema": { "$ref": "#/entities/FoodItem" },
+      "description": "Food items linked to hotels and categories."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Real-time customer orders tracked by customer, hotel owner, and admin."
+    }
+  }
+}

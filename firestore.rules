@@ -1,0 +1,272 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token && request.auth.token.email_verified == true && 'email' in request.auth.token && request.auth.token.email == 'karthickraja4444321@gmail.com')
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || data[key] == null || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // Entity validation blueprints
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.preferredPortal in ['CUSTOMER', 'HOTEL', 'ADMIN'] &&
+        isValidOptionalString(data, 'phone', 24) &&
+        isValidOptionalString(data, 'deliveryAddress', 300);
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.iconKey is string && data.iconKey.size() >= 1 && data.iconKey.size() <= 40 &&
+        data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999;
+    }
+
+    function isValidHotel(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.area is string && data.area.size() >= 1 && data.area.size() <= 80 &&
+        data.address is string && data.address.size() >= 1 && data.address.size() <= 240 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.active is bool &&
+        data.featured is bool &&
+        data.acceptingOrders is bool &&
+        data.deliveryTimeMins is int && data.deliveryTimeMins >= 5 && data.deliveryTimeMins <= 180 &&
+        data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60 &&
+        isValidOptionalString(data, 'imageUrl', 500);
+    }
+
+    function isValidFoodItem(data) {
+      return isValidId(data.hotelId) &&
+        data.hotelName is string && data.hotelName.size() >= 1 && data.hotelName.size() <= 100 &&
+        data.hotelArea is string && data.hotelArea.size() >= 1 && data.hotelArea.size() <= 80 &&
+        data.hotelOwnerId is string && data.hotelOwnerId.size() >= 1 && data.hotelOwnerId.size() <= 128 &&
+        isValidId(data.categoryId) &&
+        data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 60 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.description is string && data.description.size() <= 400 &&
+        data.price is number && data.price > 0 && data.price <= 100000 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+        data.discountPercent is int && data.discountPercent >= 0 && data.discountPercent <= 90 &&
+        data.finalPrice is number && data.finalPrice >= 0 && data.finalPrice <= data.price &&
+        data.veg is bool &&
+        data.available is bool &&
+        data.imageKey is string && data.imageKey.size() >= 1 && data.imageKey.size() <= 60 &&
+        isValidOptionalString(data, 'imageUrl', 500);
+    }
+
+    function isValidOrder(data) {
+      return data.customerId is string && data.customerId.size() >= 1 && data.customerId.size() <= 128 &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100 &&
+        isValidId(data.hotelId) &&
+        data.hotelName is string && data.hotelName.size() >= 1 && data.hotelName.size() <= 100 &&
+        data.hotelOwnerId is string && data.hotelOwnerId.size() >= 1 && data.hotelOwnerId.size() <= 128 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 500000 &&
+        data.discountTotal is number && data.discountTotal >= 0 && data.discountTotal <= data.subtotal &&
+        data.total is number && data.total >= 0 && data.total <= 500000 &&
+        data.paymentMethod in ['UPI', 'CARD', 'COD'] &&
+        data.paymentStatus in ['PENDING', 'PAID'] &&
+        data.deliveryAddress is string && data.deliveryAddress.size() >= 3 && data.deliveryAddress.size() <= 300 &&
+        data.status in ['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'] &&
+        data.placedViaAi is bool;
+    }
+
+    // 1. Admins allowlist (read own doc only, client writes prohibited)
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 2. User profiles (PII strictly isolated to owner and admin)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'preferredPortal', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'phone', 'deliveryAddress', 'preferredPortal', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'deliveryAddress', 'preferredPortal', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 3. Food categories (shared catalog, admin managed)
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId);
+      allow list: if isSignedIn() && existing().sortOrder >= 0;
+
+      allow create: if isSignedIn() &&
+        isValidId(categoryId) &&
+        isAdmin() &&
+        incoming().keys().hasAll(['name', 'iconKey', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['name', 'iconKey', 'sortOrder', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        isValidCategory(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(categoryId) &&
+        isValidCategory(incoming()) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'iconKey', 'sortOrder', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
+    }
+
+    // 4. Hotels catalog (active hotels visible to signed-in users; owners manage own hotel; admin manages all)
+    match /hotels/{hotelId} {
+      allow get: if isSignedIn() && isValidId(hotelId) &&
+        (existing().active == true || existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().active == true || existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(hotelId) &&
+        isValidHotel(incoming()) &&
+        incoming().keys().hasAll(['ownerId', 'name', 'area', 'address', 'rating', 'active', 'featured', 'acceptingOrders', 'deliveryTimeMins', 'imageKey', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'area', 'address', 'rating', 'active', 'featured', 'acceptingOrders', 'deliveryTimeMins', 'imageKey', 'imageUrl', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        (isAdmin() || (incoming().ownerId == request.auth.uid && incoming().featured == false));
+
+      allow update: if isSignedIn() &&
+        isValidId(hotelId) &&
+        isValidHotel(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'area', 'address', 'rating', 'active', 'featured', 'acceptingOrders', 'deliveryTimeMins', 'imageKey', 'imageUrl', 'updatedAt'])) ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'area', 'address', 'rating', 'acceptingOrders', 'deliveryTimeMins', 'imageKey', 'imageUrl', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(hotelId) && (isAdmin() || existing().ownerId == request.auth.uid);
+    }
+
+    // 5. Food items catalog (available items visible to signed-in users; hotel owners manage own items; admin manages all)
+    match /foodItems/{foodItemId} {
+      allow get: if isSignedIn() && isValidId(foodItemId) &&
+        (existing().available == true || existing().hotelOwnerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().available == true || existing().hotelOwnerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(foodItemId) &&
+        isValidFoodItem(incoming()) &&
+        incoming().keys().hasAll(['hotelId', 'hotelName', 'hotelArea', 'hotelOwnerId', 'categoryId', 'categoryName', 'name', 'description', 'price', 'rating', 'discountPercent', 'finalPrice', 'veg', 'available', 'imageKey', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['hotelId', 'hotelName', 'hotelArea', 'hotelOwnerId', 'categoryId', 'categoryName', 'name', 'description', 'price', 'rating', 'discountPercent', 'finalPrice', 'veg', 'available', 'imageKey', 'imageUrl', 'createdAt', 'updatedAt']) &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        exists(/databases/$(database)/documents/hotels/$(incoming().hotelId)) &&
+        (isAdmin() || (
+          incoming().hotelOwnerId == request.auth.uid &&
+          get(/databases/$(database)/documents/hotels/$(incoming().hotelId)).data.ownerId == request.auth.uid
+        ));
+
+      allow update: if isSignedIn() &&
+        isValidId(foodItemId) &&
+        isValidFoodItem(incoming()) &&
+        incoming().hotelId == existing().hotelId &&
+        incoming().hotelOwnerId == existing().hotelOwnerId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['hotelName', 'hotelArea', 'categoryId', 'categoryName', 'name', 'description', 'price', 'rating', 'discountPercent', 'finalPrice', 'veg', 'available', 'imageKey', 'imageUrl', 'updatedAt'])) ||
+          (existing().hotelOwnerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['hotelName', 'hotelArea', 'categoryId', 'categoryName', 'name', 'description', 'price', 'rating', 'discountPercent', 'finalPrice', 'veg', 'available', 'imageKey', 'imageUrl', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(foodItemId) && (isAdmin() || existing().hotelOwnerId == request.auth.uid);
+    }
+
+    // 6. Orders (strictly isolated to customer, hotel owner, and admin; terminal state locking enforced)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) &&
+        (existing().customerId == request.auth.uid || existing().hotelOwnerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+        (existing().customerId == request.auth.uid || existing().hotelOwnerId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().keys().hasAll(['customerId', 'customerName', 'hotelId', 'hotelName', 'hotelOwnerId', 'items', 'subtotal', 'discountTotal', 'total', 'paymentMethod', 'paymentStatus', 'deliveryAddress', 'status', 'placedViaAi', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['customerId', 'customerName', 'hotelId', 'hotelName', 'hotelOwnerId', 'items', 'subtotal', 'discountTotal', 'total', 'paymentMethod', 'paymentStatus', 'deliveryAddress', 'status', 'placedViaAi', 'createdAt', 'updatedAt']) &&
+        incoming().customerId == request.auth.uid &&
+        incoming().status == 'PLACED' &&
+        isValidTimestamp(incoming().createdAt) &&
+        isValidTimestamp(incoming().updatedAt) &&
+        exists(/databases/$(database)/documents/hotels/$(incoming().hotelId)) &&
+        get(/databases/$(database)/documents/hotels/$(incoming().hotelId)).data.ownerId == incoming().hotelOwnerId;
+
+      allow update: if isSignedIn() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().customerId == existing().customerId &&
+        incoming().hotelId == existing().hotelId &&
+        incoming().hotelOwnerId == existing().hotelOwnerId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestamp(incoming().updatedAt) &&
+        (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt'])) ||
+          (existing().hotelOwnerId == request.auth.uid &&
+            existing().status != 'DELIVERED' &&
+            existing().status != 'CANCELLED' &&
+            incoming().status in ['ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentStatus', 'updatedAt'])) ||
+          (existing().customerId == request.auth.uid &&
+            existing().status == 'PLACED' &&
+            incoming().status == 'CANCELLED' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(orderId) && isAdmin();
+    }
+  }
+}
