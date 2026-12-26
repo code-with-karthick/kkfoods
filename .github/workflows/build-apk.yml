@@ -21,19 +21,40 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure debug keystore exists for CI build
+      - name: Restore google-services.json from GitHub Secret
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ ! -f app/google-services.json ]; then
+            if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "Restored app/google-services.json from secret."
+            else
+              echo "::error::Missing app/google-services.json. Add secret GOOGLE_SERVICES_JSON in Settings -> Secrets and variables -> Actions."
+              exit 1
+            fi
+          fi
+
+      - name: Restore debug keystore for Firebase SHA-1 parity
         run: |
           if [ ! -f debug.keystore ]; then
-            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+            else
+              keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            fi
           fi
 
       - name: Build Customer Debug APK
         run: |
-          chmod +x gradlew || true
           if [ -f ./gradlew ]; then
+            chmod +x gradlew
             ./gradlew :app:assembleDebug --no-daemon
           else
             gradle :app:assembleDebug --no-daemon

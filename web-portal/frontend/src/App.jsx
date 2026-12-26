@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 
 const API = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000/api";
 const DJANGO_ADMIN = import.meta.env.VITE_DJANGO_ADMIN_URL || "http://127.0.0.1:8000/admin/";
-const GITHUB_REPO = (import.meta.env.VITE_GITHUB_REPO || "").trim();
+const GITHUB_REPO = (import.meta.env.VITE_GITHUB_REPO || "code-with-karthick/kkfoods").trim();
 const APK_URL = (import.meta.env.VITE_APK_DOWNLOAD_URL || "").trim() ||
   (GITHUB_REPO ? `https://github.com/${GITHUB_REPO}/releases/latest/download/kk-foods-customer.apk` : "");
 
