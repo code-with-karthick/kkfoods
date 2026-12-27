@@ -15,11 +15,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -28,9 +30,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.DeliveryDining
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
@@ -66,25 +69,28 @@ import com.example.ui.theme.SplashSkyGlow
 import com.example.ui.theme.SplashSkyMid
 import com.example.ui.theme.SplashSkyTop
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private const val SPLASH_DURATION_MS = 2600
+private const val SPLASH_DURATION_MS = 2800
 
 @Composable
 fun MaduraiSplashScreen(
     onFinished: () -> Unit,
 ) {
     val progress = remember { Animatable(0f) }
-    val logoScale = remember { Animatable(0.45f) }
+    val logoScale = remember { Animatable(0.32f) }
+    val textAlpha = remember { Animatable(0f) }
+    val scooterEntry = remember { Animatable(-0.25f) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "splash_loop")
     val scrollPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "scroll_phase",
@@ -93,7 +99,7 @@ fun MaduraiSplashScreen(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 550, easing = LinearEasing),
+            animation = tween(durationMillis = 480, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "wheel_spin",
@@ -102,25 +108,52 @@ fun MaduraiSplashScreen(
         initialValue = 0f,
         targetValue = (2 * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 680, easing = LinearEasing),
+            animation = tween(durationMillis = 640, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "bounce_phase",
     )
+    val pulsePhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "pulse_phase",
+    )
+    val shimmerPhase by infiniteTransition.animateFloat(
+        initialValue = -0.5f,
+        targetValue = 1.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "shimmer_phase",
+    )
 
     LaunchedEffect(Unit) {
-        logoScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.58f, stiffness = 260f),
-        )
-    }
-
-    LaunchedEffect(Unit) {
+        launch {
+            logoScale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.52f, stiffness = 240f),
+            )
+        }
+        launch {
+            delay(160)
+            textAlpha.animateTo(1f, animationSpec = tween(420, easing = FastOutSlowInEasing))
+        }
+        launch {
+            scooterEntry.animateTo(
+                targetValue = 0.48f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 110f),
+            )
+        }
         progress.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = SPLASH_DURATION_MS, easing = FastOutSlowInEasing),
         )
-        delay(120)
+        delay(100)
         onFinished()
     }
 
@@ -129,47 +162,86 @@ fun MaduraiSplashScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(SplashSkyTop, SplashSkyMid, SplashSkyGlow)
+                    colors = listOf(Color(0xFF9A3412), SplashSkyTop, SplashSkyMid, SplashSkyGlow)
                 )
             )
             .clickable(onClick = onFinished)
             .testTag("splash_screen")
     ) {
-        // Full-screen animated Madurai temple gopuram skyline + delivery scooter canvas
+        // Atmospheric radial glow, floating bokeh particles, Madurai gopuram skyline & scooter
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val roadY = h * 0.72f
+            val roadY = h * 0.73f
 
-            // Glowing Madurai sunset sun behind gopurams
-            val sunCenter = Offset(w * 0.72f, roadY - h * 0.16f)
+            // Fiery Swiggy/Zomato-style spotlight radial aura behind logo
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFFFFF7ED).copy(alpha = 0.92f), Color(0xFFFED7AA).copy(alpha = 0.25f), Color.Transparent),
-                    center = sunCenter,
-                    radius = w * 0.34f,
+                    colors = listOf(
+                        Color(0xFFFFEDD5).copy(alpha = 0.36f),
+                        Color(0xFFFB923C).copy(alpha = 0.16f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(w * 0.5f, h * 0.25f),
+                    radius = w * 0.62f,
                 ),
-                radius = w * 0.34f,
+                radius = w * 0.62f,
+                center = Offset(w * 0.5f, h * 0.25f),
+            )
+
+            // Floating warm bokeh / aroma particles rising smoothly
+            val particles = listOf(
+                Triple(0.12f, 0.14f, 10f),
+                Triple(0.88f, 0.19f, 14f),
+                Triple(0.24f, 0.34f, 8f),
+                Triple(0.76f, 0.32f, 12f),
+                Triple(0.38f, 0.11f, 7f),
+                Triple(0.64f, 0.12f, 9f),
+                Triple(0.08f, 0.44f, 11f),
+                Triple(0.92f, 0.46f, 8f),
+            )
+            particles.forEachIndexed { idx, (px, py, radius) ->
+                val driftY = sin(bouncePhase * 0.6f + idx * 1.1f) * 18f
+                val alpha = 0.12f + 0.12f * ((sin(bouncePhase + idx) + 1f) / 2f)
+                drawCircle(
+                    color = Color(0xFFFFF7ED).copy(alpha = alpha),
+                    radius = radius,
+                    center = Offset(w * px, h * py + driftY),
+                )
+            }
+
+            // Glowing Madurai sunset sun behind gopurams
+            val sunCenter = Offset(w * 0.72f, roadY - h * 0.15f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFFBEB).copy(alpha = 0.95f),
+                        Color(0xFFFED7AA).copy(alpha = 0.32f),
+                        Color.Transparent,
+                    ),
+                    center = sunCenter,
+                    radius = w * 0.36f,
+                ),
+                radius = w * 0.36f,
                 center = sunCenter,
             )
 
             // Soft parallax clouds
-            val cloudOffset = (scrollPhase * w * 0.6f)
-            drawCloud(Offset(((w * 0.25f - cloudOffset) % w + w) % w, h * 0.19f), w * 0.09f)
-            drawCloud(Offset(((w * 0.85f - cloudOffset) % w + w) % w, h * 0.14f), w * 0.075f)
-            drawCloud(Offset(((w * 1.1f - cloudOffset * 0.7f) % w + w) % w, h * 0.26f), w * 0.06f)
+            val cloudOffset = (scrollPhase * w * 0.65f)
+            drawCloud(Offset(((w * 0.2f - cloudOffset) % w + w) % w, h * 0.42f), w * 0.08f)
+            drawCloud(Offset(((w * 0.85f - cloudOffset) % w + w) % w, h * 0.38f), w * 0.068f)
 
-            // Far Madurai gopuram silhouettes (slower parallax)
+            // Far Madurai gopuram silhouettes
             val farShift = (scrollPhase * w) % w
             for (copy in -1..2) {
                 val baseX = copy * w * 0.95f - farShift * 0.95f
                 drawTempleGopuram(
-                    centerX = baseX + w * 0.25f,
+                    centerX = baseX + w * 0.24f,
                     baseY = roadY,
                     width = w * 0.24f,
                     height = h * 0.27f,
                     tiers = 5,
-                    color = SplashGopuramMid.copy(alpha = 0.55f),
+                    color = SplashGopuramMid.copy(alpha = 0.56f),
                 )
                 drawTempleGopuram(
                     centerX = baseX + w * 0.70f,
@@ -191,43 +263,47 @@ fun MaduraiSplashScreen(
                     width = w * 0.22f,
                     height = h * 0.19f,
                     tiers = 4,
-                    color = SplashGopuramDark.copy(alpha = 0.85f),
+                    color = SplashGopuramDark.copy(alpha = 0.88f),
                 )
-                drawPalmSilhouette(Offset(baseX + w * 0.16f, roadY), h * 0.11f, SplashGopuramDark)
-                drawPalmSilhouette(Offset(baseX + w * 0.84f, roadY), h * 0.095f, SplashGopuramDark)
+                drawPalmSilhouette(Offset(baseX + w * 0.15f, roadY), h * 0.11f, SplashGopuramDark)
+                drawPalmSilhouette(Offset(baseX + w * 0.85f, roadY), h * 0.095f, SplashGopuramDark)
             }
 
-            // Road surface
+            // Glossy dark asphalt road surface
             drawRect(
-                color = SplashRoad,
+                brush = Brush.verticalGradient(
+                    colors = listOf(SplashRoad, Color(0xFF1A0A04)),
+                    startY = roadY,
+                    endY = h,
+                ),
                 topLeft = Offset(0f, roadY),
                 size = Size(w, h - roadY),
             )
-            // Curb highlight
+            // Warm sunset curb rim
             drawLine(
-                color = Color(0xFFFDBA74).copy(alpha = 0.45f),
+                color = Color(0xFFFDBA74).copy(alpha = 0.6f),
                 start = Offset(0f, roadY),
                 end = Offset(w, roadY),
                 strokeWidth = 5f,
             )
 
-            // Scrolling dashed lane markings
+            // Scrolling lane markings
             val dashSpacing = w * 0.18f
             val dashOffset = (scrollPhase * dashSpacing * 5f) % dashSpacing
             var x = -dashOffset
             while (x < w + dashSpacing) {
                 drawRoundRect(
-                    color = Color(0xFFFFF4EA).copy(alpha = 0.55f),
-                    topLeft = Offset(x, roadY + h * 0.045f),
+                    color = Color(0xFFFFF4EA).copy(alpha = 0.58f),
+                    topLeft = Offset(x, roadY + h * 0.044f),
                     size = Size(dashSpacing * 0.46f, 8f),
                     cornerRadius = CornerRadius(4f, 4f),
                 )
                 x += dashSpacing
             }
 
-            // Animated delivery scooter with headlight beam, scarf, KK box, steam & speed lines
+            // Delivery scooter blasting in smoothly from the left
             val bounceY = sin(bouncePhase) * 6.5f
-            val scooterCenterX = w * 0.48f
+            val scooterCenterX = w * scooterEntry.value
             val wheelRadius = (w * 0.056f).coerceIn(22f, 44f)
             val groundY = roadY + h * 0.022f
 
@@ -242,7 +318,7 @@ fun MaduraiSplashScreen(
             )
         }
 
-        // Top-right Skip button with 48dp touch target
+        // Top-right Skip button with >= 48dp touch target
         Surface(
             onClick = onFinished,
             color = KkPureWhite.copy(alpha = 0.22f),
@@ -254,88 +330,159 @@ fun MaduraiSplashScreen(
                 .testTag("skip_splash_button"),
         ) {
             Box(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "Tap to skip",
-                    style = MaterialTheme.typography.labelMedium,
+                    text = "Skip",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                     color = KkPureWhite,
                 )
             }
         }
 
-        // Centered brand logo pop-in above skyline
+        // Bold Swiggy/Zomato-style centered emblem reveal with pulsing sonic rings
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 64.dp)
-                .scale(logoScale.value),
+                .padding(top = 72.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = KkPureWhite,
-                shadowElevation = 10.dp,
-                modifier = Modifier.size(84.dp),
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(152.dp),
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeliveryDining,
-                        contentDescription = "KK Foods Logo",
-                        tint = KkOrangePrimary,
-                        modifier = Modifier.size(48.dp),
-                    )
+                // Expanding concentric ripple rings
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val c = Offset(size.width / 2f, size.height / 2f)
+                    val maxR = size.minDimension / 2f
+                    val r1 = maxR * (0.58f + pulsePhase * 0.42f)
+                    val a1 = (1f - pulsePhase) * 0.45f
+                    drawCircle(color = KkPureWhite.copy(alpha = a1), radius = r1, center = c, style = Stroke(width = 3.5f))
+
+                    val p2 = (pulsePhase + 0.5f) % 1f
+                    val r2 = maxR * (0.58f + p2 * 0.42f)
+                    val a2 = (1f - p2) * 0.35f
+                    drawCircle(color = Color(0xFFFDE68A).copy(alpha = a2), radius = r2, center = c, style = Stroke(width = 3f))
+                }
+
+                Surface(
+                    shape = CircleShape,
+                    color = KkPureWhite,
+                    shadowElevation = 18.dp,
+                    modifier = Modifier
+                        .size(96.dp)
+                        .scale(logoScale.value),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeliveryDining,
+                            contentDescription = "KK Foods Logo",
+                            tint = KkOrangePrimary,
+                            modifier = Modifier.size(54.dp),
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(14.dp))
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            // Shimmer-lit hero brand title
             Text(
                 text = "KK Foods",
                 style = MaterialTheme.typography.displayLarge.copy(
-                    fontSize = 40.sp,
+                    fontSize = 44.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.8).sp,
+                    letterSpacing = (-1.0).sp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(KkPureWhite, Color(0xFFFEF08A), KkPureWhite),
+                        start = Offset(shimmerPhase * 420f - 120f, 0f),
+                        end = Offset(shimmerPhase * 420f + 120f, 80f),
+                    ),
                 ),
-                color = KkPureWhite,
+                modifier = Modifier.scale(logoScale.value),
             )
-            Spacer(modifier = Modifier.height(4.dp))
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                color = KkPureWhite.copy(alpha = 0.2f),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.alpha(textAlpha.value),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Bolt,
+                        contentDescription = null,
+                        tint = Color(0xFFFEF08A),
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = "HOT IN 25 MINS • MADURAI",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.8.sp,
+                        ),
+                        color = KkPureWhite,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
-                text = "Madurai's Hot & Fast Delivery",
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = Color(0xFFFFF4EA),
+                text = "Biryani • Kothu Parotta • Ghee Dosa • Jigarthanda",
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                color = Color(0xFFFFF4EA).copy(alpha = 0.92f),
+                modifier = Modifier.alpha(textAlpha.value),
             )
         }
 
-        // Smooth bottom progress bar
+        // Sleek bottom progress capsule
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
                 .fillMaxWidth()
-                .padding(horizontal = 42.dp, vertical = 48.dp),
+                .padding(horizontal = 42.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LinearProgressIndicator(
-                progress = { progress.value },
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(50)),
-                color = KkOrangeBright,
-                trackColor = KkPureWhite.copy(alpha = 0.25f),
-            )
+                    .height(7.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(KkPureWhite.copy(alpha = 0.22f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress.value.coerceIn(0f, 1f))
+                        .height(7.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(KkOrangeBright, Color(0xFFFEF08A), KkPureWhite)
+                            )
+                        ),
+                )
+            }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "Simmakkal • KK Nagar • Melur • Usilampatti",
+                text = "Simmakkal • KK Nagar • Melur • Usilampatti • Thirumangalam",
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFFFEDE0).copy(alpha = 0.85f),
+                color = Color(0xFFFFEDE0).copy(alpha = 0.9f),
             )
         }
     }
 }
 
 private fun DrawScope.drawCloud(center: Offset, radius: Float) {
-    val c = Color(0xFFFFF4EA).copy(alpha = 0.16f)
+    val c = Color(0xFFFFF4EA).copy(alpha = 0.14f)
     drawCircle(c, radius = radius * 0.72f, center = Offset(center.x - radius * 0.7f, center.y))
     drawCircle(c, radius = radius, center = center)
     drawCircle(c, radius = radius * 0.65f, center = Offset(center.x + radius * 0.72f, center.y + radius * 0.08f))
@@ -363,8 +510,6 @@ private fun DrawScope.drawTempleGopuram(
             close()
         }
         drawPath(path, color = color)
-
-        // Subtle scalloped cornice ledge
         drawRoundRect(
             color = color,
             topLeft = Offset(centerX - tw * 0.52f, topY - 4f),
@@ -373,7 +518,6 @@ private fun DrawScope.drawTempleGopuram(
         )
     }
 
-    // Top curved barrel crown & kalasam spires
     val crownY = baseY - tiers * tierHeight
     val crownW = width * 0.34f
     val crownH = tierHeight * 0.62f
@@ -388,13 +532,12 @@ private fun DrawScope.drawTempleGopuram(
     for (s in 0 until spireCount) {
         val sx = centerX - crownW * 0.36f + s * (crownW * 0.72f / (spireCount - 1))
         drawCircle(
-            color = Color(0xFFFDE68A).copy(alpha = 0.72f),
+            color = Color(0xFFFDE68A).copy(alpha = 0.78f),
             radius = 3.2f,
             center = Offset(sx, crownY - crownH - 4f),
         )
     }
 
-    // Subtle arched inner gateway silhouette
     drawRoundRect(
         color = SplashSkyGlow.copy(alpha = 0.16f),
         topLeft = Offset(centerX - width * 0.11f, baseY - height * 0.22f),
@@ -417,10 +560,7 @@ private fun DrawScope.drawPalmSilhouette(base: Offset, height: Float, color: Col
             trunkTop.x + (cos(rad) * height * 0.44f).toFloat(),
             trunkTop.y + (sin(rad) * height * 0.34f).toFloat() + 10f,
         )
-        val ctrl = Offset(
-            (trunkTop.x + tip.x) / 2f,
-            trunkTop.y - height * 0.14f,
-        )
+        val ctrl = Offset((trunkTop.x + tip.x) / 2f, trunkTop.y - height * 0.14f)
         val frond = Path().apply {
             moveTo(trunkTop.x, trunkTop.y)
             quadraticTo(ctrl.x, ctrl.y, tip.x, tip.y)
@@ -443,32 +583,32 @@ private fun DrawScope.drawDeliveryScooter(
     val frontWheelX = centerX + wheelRadius * 2.05f
     val bodyY = wheelY + bounceY
 
-    // Ground shadow
+    // Ground contact shadow
     drawOval(
-        color = Color.Black.copy(alpha = 0.35f),
+        color = Color.Black.copy(alpha = 0.4f),
         topLeft = Offset(backWheelX - wheelRadius * 1.2f, groundY - 5f),
         size = Size(wheelRadius * 6.5f, 14f),
     )
 
-    // Speed lines trailing left
-    val speedOffsets = listOf(-wheelRadius * 3.8f, -wheelRadius * 4.5f, -wheelRadius * 3.2f)
+    // Orange speed energy streaks trailing behind rider
+    val speedOffsets = listOf(-wheelRadius * 3.8f, -wheelRadius * 4.7f, -wheelRadius * 3.2f)
     val speedYs = listOf(bodyY - wheelRadius * 2.1f, bodyY - wheelRadius * 1.15f, bodyY - wheelRadius * 0.35f)
     for (i in speedOffsets.indices) {
-        val pulseShift = (sin(wavePhase + i * 1.7f) * 14f)
+        val pulseShift = (sin(wavePhase + i * 1.7f) * 16f)
         drawLine(
-            color = KkPureWhite.copy(alpha = 0.6f - i * 0.12f),
-            start = Offset(centerX + speedOffsets[i] - wheelRadius * 1.5f + pulseShift, speedYs[i]),
+            color = if (i == 1) Color(0xFFFEF08A).copy(alpha = 0.72f) else KkPureWhite.copy(alpha = 0.62f - i * 0.12f),
+            start = Offset(centerX + speedOffsets[i] - wheelRadius * 1.8f + pulseShift, speedYs[i]),
             end = Offset(centerX + speedOffsets[i] + pulseShift, speedYs[i]),
-            strokeWidth = 4f,
+            strokeWidth = 4.5f,
             cap = StrokeCap.Round,
         )
     }
 
-    // Sweeping headlight glow cone
+    // Sweeping headlight beam cone
     val headlampPos = Offset(frontWheelX + wheelRadius * 0.55f, bodyY - wheelRadius * 1.55f)
     val beamPath = Path().apply {
         moveTo(headlampPos.x, headlampPos.y - 6f)
-        lineTo(roadRightX, headlampPos.y - wheelRadius * 1.4f)
+        lineTo(roadRightX, headlampPos.y - wheelRadius * 1.45f)
         lineTo(roadRightX, groundY + 12f)
         lineTo(headlampPos.x, headlampPos.y + 8f)
         close()
@@ -476,17 +616,15 @@ private fun DrawScope.drawDeliveryScooter(
     drawPath(
         path = beamPath,
         brush = Brush.horizontalGradient(
-            colors = listOf(Color(0xFFFEF3C7).copy(alpha = 0.52f), Color.Transparent),
+            colors = listOf(Color(0xFFFEF3C7).copy(alpha = 0.58f), Color.Transparent),
             startX = headlampPos.x,
             endX = roadRightX,
         ),
     )
 
-    // Spinning spoked wheels
     drawSpokedWheel(Offset(backWheelX, wheelY), wheelRadius, wheelAngle)
     drawSpokedWheel(Offset(frontWheelX, wheelY), wheelRadius, wheelAngle)
 
-    // Scooter chassis
     val deckPath = Path().apply {
         moveTo(backWheelX - wheelRadius * 0.5f, bodyY - wheelRadius * 0.3f)
         lineTo(frontWheelX - wheelRadius * 0.2f, bodyY - wheelRadius * 0.3f)
@@ -499,23 +637,18 @@ private fun DrawScope.drawDeliveryScooter(
     }
     drawPath(deckPath, color = KkPureWhite)
 
-    // Orange racing accent stripe on scooter
     drawRoundRect(
         color = KkOrangePrimary,
         topLeft = Offset(backWheelX - wheelRadius * 0.2f, bodyY - wheelRadius * 0.85f),
         size = Size(wheelRadius * 2.8f, wheelRadius * 0.34f),
         cornerRadius = CornerRadius(8f, 8f),
     )
-
-    // Rear fender + seat
     drawRoundRect(
         color = Color(0xFF431407),
         topLeft = Offset(backWheelX - wheelRadius * 0.3f, bodyY - wheelRadius * 1.48f),
         size = Size(wheelRadius * 1.95f, wheelRadius * 0.42f),
         cornerRadius = CornerRadius(12f, 12f),
     )
-
-    // Handlebar stem & headlamp
     drawLine(
         color = Color(0xFF431407),
         start = Offset(frontWheelX + wheelRadius * 0.28f, bodyY - wheelRadius * 1.65f),
@@ -523,13 +656,8 @@ private fun DrawScope.drawDeliveryScooter(
         strokeWidth = 8f,
         cap = StrokeCap.Round,
     )
-    drawCircle(
-        color = Color(0xFFFEF08A),
-        radius = wheelRadius * 0.22f,
-        center = headlampPos,
-    )
+    drawCircle(color = Color(0xFFFEF08A), radius = wheelRadius * 0.22f, center = headlampPos)
 
-    // Rider body & helmet
     val riderTorso = Path().apply {
         moveTo(centerX - wheelRadius * 0.45f, bodyY - wheelRadius * 1.45f)
         lineTo(centerX + wheelRadius * 0.55f, bodyY - wheelRadius * 2.55f)
@@ -539,7 +667,6 @@ private fun DrawScope.drawDeliveryScooter(
     }
     drawPath(riderTorso, color = Color(0xFF1F1612))
 
-    // Arms reaching handlebar
     drawLine(
         color = Color(0xFF1F1612),
         start = Offset(centerX + wheelRadius * 0.72f, bodyY - wheelRadius * 2.35f),
@@ -548,7 +675,6 @@ private fun DrawScope.drawDeliveryScooter(
         cap = StrokeCap.Round,
     )
 
-    // Fluttering scarf behind rider
     val scarfWave = sin(wavePhase * 1.8f) * 14f
     val scarfPath = Path().apply {
         moveTo(centerX + wheelRadius * 0.62f, bodyY - wheelRadius * 2.52f)
@@ -562,7 +688,6 @@ private fun DrawScope.drawDeliveryScooter(
     drawPath(scarfPath, color = KkPureWhite, style = Stroke(width = 8f, cap = StrokeCap.Round))
     drawPath(scarfPath, color = KkOrangeBright, style = Stroke(width = 4f, cap = StrokeCap.Round))
 
-    // Orange helmet with visor
     val headCenter = Offset(centerX + wheelRadius * 0.85f, bodyY - wheelRadius * 2.9f)
     drawCircle(color = KkOrangePrimary, radius = wheelRadius * 0.48f, center = headCenter)
     drawCircle(color = KkPureWhite, radius = wheelRadius * 0.48f, center = headCenter, style = Stroke(width = 3f))
@@ -573,7 +698,6 @@ private fun DrawScope.drawDeliveryScooter(
         cornerRadius = CornerRadius(6f, 6f),
     )
 
-    // Hot KK food delivery box on rear rack
     val boxLeft = backWheelX - wheelRadius * 1.05f
     val boxTop = bodyY - wheelRadius * 2.75f
     val boxSize = wheelRadius * 1.5f
@@ -590,29 +714,22 @@ private fun DrawScope.drawDeliveryScooter(
         cornerRadius = CornerRadius(12f, 12f),
         style = Stroke(width = 4f),
     )
-    // Box stripe accent
     drawRect(
         color = KkPureWhite.copy(alpha = 0.9f),
         topLeft = Offset(boxLeft + boxSize * 0.16f, boxTop + boxSize * 0.36f),
         size = Size(boxSize * 0.68f, boxSize * 0.28f),
     )
 
-    // Rising steam wisps above the hot KK food box
     for (i in 0..2) {
         val sx = boxLeft + boxSize * (0.28f + i * 0.22f)
         val drift = sin(wavePhase + i * 1.4f) * 6f
         val steam = Path().apply {
             moveTo(sx, boxTop - 6f)
-            quadraticTo(
-                sx - 8f + drift,
-                boxTop - 24f,
-                sx + 5f - drift,
-                boxTop - 42f,
-            )
+            quadraticTo(sx - 8f + drift, boxTop - 24f, sx + 5f - drift, boxTop - 42f)
         }
         drawPath(
             path = steam,
-            color = KkPureWhite.copy(alpha = 0.72f - i * 0.1f),
+            color = KkPureWhite.copy(alpha = 0.75f - i * 0.1f),
             style = Stroke(width = 4f, cap = StrokeCap.Round),
         )
     }

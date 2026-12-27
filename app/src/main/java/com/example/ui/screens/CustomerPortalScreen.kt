@@ -12,14 +12,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -77,7 +80,10 @@ import com.example.ui.KkFoodsViewModel
 import com.example.ui.components.FoodDishCard
 import com.example.ui.components.HotelPreviewCard
 import com.example.ui.components.KkFoodImage
+import com.example.ui.components.LiveTrackingMap3D
 import com.example.ui.components.OrderProgressTracker
+import com.example.ui.components.PaymentDetailsState
+import com.example.ui.components.PaymentModeSelector
 import com.example.ui.components.RatingBadge
 import com.example.ui.theme.KkCreamSurface
 import com.example.ui.theme.KkOrangePrimary
@@ -706,6 +712,13 @@ private fun CustomerOrdersSection(
                                 }
 
                                 Spacer(modifier = Modifier.height(14.dp))
+                                LiveTrackingMap3D(
+                                    hotelName = order.hotelName,
+                                    deliveryAddress = order.deliveryAddress,
+                                    status = order.statusEnum,
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
                                 OrderProgressTracker(status = order.statusEnum)
 
                                 if (order.statusEnum == OrderStatus.PLACED) {
@@ -740,7 +753,7 @@ private fun CartCheckoutSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var address by remember(initialAddress) { mutableStateOf(initialAddress) }
-    var paymentMethod by remember { mutableStateOf(PaymentMethod.UPI) }
+    var paymentState by remember { mutableStateOf(PaymentDetailsState()) }
 
     val subtotal = entries.sumOf { it.lineSubtotal }
     val finalTotal = entries.sumOf { it.lineFinalTotal }
@@ -754,6 +767,8 @@ private fun CartCheckoutSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
         ) {
@@ -806,24 +821,18 @@ private fun CartCheckoutSheet(
                 shape = RoundedCornerShape(14.dp),
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Text("Payment Method", style = MaterialTheme.typography.labelLarge)
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PaymentMethod.entries.forEach { method ->
-                    FilterChip(
-                        selected = paymentMethod == method,
-                        onClick = { paymentMethod = method },
-                        label = { Text(method.label) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = KkOrangePrimary,
-                            selectedLabelColor = KkPureWhite,
-                        ),
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(14.dp))
+            PaymentModeSelector(
+                state = paymentState,
+                onChange = { paymentState = it },
+            )
 
             Spacer(modifier = Modifier.height(14.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Paying via", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(paymentState.summaryLabel, style = MaterialTheme.typography.labelLarge, color = KkOrangePrimary)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Discount Savings", color = KkVegGreen, style = MaterialTheme.typography.labelLarge)
                 Text("-${formatRupees(savings)}", color = KkVegGreen, style = MaterialTheme.typography.labelLarge)
@@ -836,8 +845,8 @@ private fun CartCheckoutSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = { onPlaceOrder(paymentMethod, address) },
-                enabled = !busy && address.trim().length >= 3 && entries.isNotEmpty(),
+                onClick = { onPlaceOrder(paymentState.selectedOption.firestoreMethod, address) },
+                enabled = !busy && address.trim().length >= 3 && entries.isNotEmpty() && paymentState.isValid,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = KkOrangePrimary),
                 modifier = Modifier
